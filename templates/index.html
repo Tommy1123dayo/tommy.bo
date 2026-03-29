@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>家計簿アプリ Dashboard</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation -->
+        <aside class="sidebar">
+            <h1 class="logo">Kakeibo<span>.</span></h1>
+            <nav>
+                <button class="nav-btn active" data-target="dashboard">ダッシュボード</button>
+                <button class="nav-btn" data-target="records">記録管理</button>
+                <button class="nav-btn" data-target="categories">カテゴリ管理</button>
+                <button class="nav-btn" data-target="annual-summary">年間支出表</button>
+                <button class="nav-btn" data-target="assets">資産管理</button>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Dashboard View -->
+            <section id="dashboard" class="view active">
+                <header class="view-header">
+                    <h2>ダッシュボード</h2>
+                    <div class="month-selector">
+                        <label for="month-select">表示月:</label>
+                        <input type="month" id="month-select" class="modern-input">
+                    </div>
+                </header>
+
+                <div class="dashboard-grid">
+                    <!-- Summary Cards -->
+                    <div class="summary-cards">
+                        <div class="card summary-card income">
+                            <h3>今月の収入</h3>
+                            <p id="total-income" class="amount">¥0</p>
+                        </div>
+                        <div class="card summary-card expense">
+                            <h3>今月の支出</h3>
+                            <p id="total-expense" class="amount">¥0</p>
+                        </div>
+                        <div class="card summary-card balance">
+                            <h3>今月の収支</h3>
+                            <p id="total-balance" class="amount">¥0</p>
+                        </div>
+                    </div>
+
+                    <!-- Chart Section -->
+                    <div class="card chart-card">
+                        <h3>支出内訳 (カテゴリ別)</h3>
+                        <div class="chart-container">
+                            <canvas id="expenseChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Annual Summary / Lists -->
+                    <div class="card table-card">
+                        <h3>年間カテゴリ別サマリー (選択年)</h3>
+                        <div class="table-responsive">
+                            <table class="modern-table">
+                                <thead>
+                                    <tr>
+                                        <th>カテゴリ</th>
+                                        <th>種類</th>
+                                        <th>年間合計金額</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="annual-summary-body">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Records View -->
+            <section id="records" class="view">
+                <header class="view-header">
+                    <h2>記録管理</h2>
+                    <button class="btn primary" onclick="openRecordModal()">+ 新規追加</button>
+                </header>
+                
+                <!-- フィルタリングエリア -->
+                <div class="card" style="margin-bottom: 1.5rem;">
+                    <form id="record-filter-form" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+                        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                            <label style="font-size: 0.8rem;">月</label>
+                            <input type="month" id="filter-month" class="modern-input">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                            <label style="font-size: 0.8rem;">入力日</label>
+                            <input type="date" id="filter-date" class="modern-input">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                            <label style="font-size: 0.8rem;">種類</label>
+                            <select id="filter-type" class="modern-input" onchange="updateFilterCategoryOptions()">
+                                <option value="">すべて</option>
+                                <option value="収入">収入</option>
+                                <option value="支出">支出</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                            <label style="font-size: 0.8rem;">カテゴリ</label>
+                            <select id="filter-category" class="modern-input">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <div>
+                            <button type="button" class="btn outline" onclick="clearFilters()" style="margin-bottom: 2px;">条件クリア</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card table-card">
+                    <div class="table-responsive">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th style="cursor: pointer;" onclick="sortRecords('date')">入力日 <span id="sort-date"></span></th>
+                                    <th style="cursor: pointer;" onclick="sortRecords('month')">月 <span id="sort-month">▼</span></th>
+                                    <th style="cursor: pointer;" onclick="sortRecords('type')">種類 <span id="sort-type"></span></th>
+                                    <th style="cursor: pointer;" onclick="sortRecords('category')">カテゴリ <span id="sort-category"></span></th>
+                                    <th style="cursor: pointer;" onclick="sortRecords('amount')">金額 (¥) <span id="sort-amount"></span></th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-body">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Categories View -->
+            <section id="categories" class="view">
+                <header class="view-header">
+                    <h2>カテゴリ管理</h2>
+                    <button class="btn primary" onclick="openCategoryModal()">+ 新規追加</button>
+                </header>
+                <div class="card table-card">
+                    <div class="table-responsive">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>種類</th>
+                                    <th>カテゴリ名</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="categories-body">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Annual Summary View -->
+            <section id="annual-summary" class="view">
+                <header class="view-header">
+                    <h2>年間支出表</h2>
+                    <div class="month-selector">
+                        <label for="year-select">表示年:</label>
+                        <select id="year-select" class="modern-input" style="width: 120px; cursor: pointer;"></select>
+                    </div>
+                </header>
+
+                <div class="card" style="margin-bottom: 2rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3 id="annual-chart-title" style="margin: 0;">支出推移 (線グラフ)</h3>
+                        <select id="annual-chart-type" class="modern-input" style="width: auto; cursor: pointer; padding: 0.25rem 0.5rem; font-size: 0.9rem;">
+                            <option value="expense">支出推移</option>
+                            <option value="income">収入推移</option>
+                            <option value="combo">収支推移 (コンボ)</option>
+                        </select>
+                    </div>
+                    <div class="chart-container" style="height: 300px;">
+                        <canvas id="annualTrendChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="annual-months-grid" id="annual-months-grid">
+                    <!-- 1月〜12月のカードがここに動的に生成される -->
+                </div>
+            </section>
+
+            <!-- Assets View -->
+            <section id="assets" class="view">
+                <header class="view-header">
+                    <h2>資産管理 (積立)</h2>
+                </header>
+
+                <div class="dashboard-grid">
+                    <!-- Total Assets -->
+                    <div class="card summary-card income" style="grid-column: 1 / -1; text-align: center; padding: 2rem;">
+                        <h3 style="color: #6b7280; font-size: 1.1rem;">現在の総資産額</h3>
+                        <p id="total-assets" class="amount" style="font-size: 2.8rem; margin-top: 0.5rem; color: #10b981;">¥0</p>
+                        
+                        <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e5e7eb; display: flex; flex-direction: column; align-items: center; gap: 1.5rem;">
+                            <!-- Bank Balance -->
+                            <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                                <label for="bank-balance-input" style="font-size: 0.9rem; color: #4b5563; min-width: 180px; text-align: right;">銀行預金・現金残高の更新:</label>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <input type="text" id="bank-balance-input" class="modern-input" style="width: 160px;" placeholder="金額を入力 (例: 1,000,000)" oninput="formatComma(this)">
+                                    <button class="btn primary" onclick="updateBankBalance()" style="padding: 0.5rem 1rem;">更新</button>
+                                    <span id="bank-balance-updated" style="font-size: 0.75rem; color: #9ca3af; margin-left: 0.25rem;">(更新日: --)</span>
+                                </div>
+                            </div>
+                            <!-- Stock Balance -->
+                            <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                                <label for="stock-balance-input" style="font-size: 0.9rem; color: #4b5563; min-width: 180px; text-align: right;">株式(現物)残高の更新:</label>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <input type="text" id="stock-balance-input" class="modern-input" style="width: 160px;" placeholder="金額を入力 (例: 1,000,000)" oninput="formatComma(this)">
+                                    <button class="btn primary" onclick="updateStockBalance()" style="padding: 0.5rem 1rem;">更新</button>
+                                    <span id="stock-balance-updated" style="font-size: 0.75rem; color: #9ca3af; margin-left: 0.25rem;">(更新日: --)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pie Chart -->
+                    <div class="card chart-card" style="grid-column: 1 / -1; display: flex; flex-direction: column;">
+                        <h3>構成比 (内訳ごとの合計)</h3>
+                        <div class="chart-container" style="height: 300px; max-width: 400px; margin: 0 auto; width: 100%;">
+                            <canvas id="assetPieChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Line Chart -->
+                    <div class="card chart-card" style="grid-column: 1 / -1;">
+                        <h3>資産推移 (累積合計額)</h3>
+                        <div class="chart-container" style="height: 350px;">
+                            <canvas id="assetLineChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <!-- Record Modal -->
+    <div id="record-modal" class="modal-overlay">
+        <div class="modal">
+            <h3 id="record-modal-title">記録の追加</h3>
+            <form id="record-form">
+                <input type="hidden" id="record-id">
+                <div class="form-group">
+                    <label>入力日</label>
+                    <input type="date" id="record-date" required class="modern-input">
+                </div>
+                <div class="form-group">
+                    <label>月</label>
+                    <input type="month" id="record-month" required class="modern-input">
+                </div>
+                <div class="form-group">
+                    <label>種類</label>
+                    <select id="record-type" required class="modern-input" onchange="updateRecordCategoryOptions()">
+                        <option value="収入">収入</option>
+                        <option value="支出">支出</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>カテゴリ</label>
+                    <select id="record-category" required class="modern-input">
+                        <!-- Options generated by JS -->
+                    </select>
+                </div>
+                <div class="form-group" id="record-detail-group" style="display: none;">
+                    <label>積立先</label>
+                    <select id="record-detail" class="modern-input">
+                        <option value="">(選択なし)</option>
+                        <option value="株式(現物)">株式(現物)</option>
+                        <option value="ソニー生命積立">ソニー生命積立</option>
+                        <option value="会社積立">会社積立</option>
+                        <option value="クボタファンド">クボタファンド</option>
+                        <option value="厚生年金保険">厚生年金保険</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>金額</label>
+                    <input type="number" id="record-amount" required class="modern-input" min="0">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn outline" onclick="closeModal('record-modal')">キャンセル</button>
+                    <button type="submit" class="btn primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Category Modal -->
+    <div id="category-modal" class="modal-overlay">
+        <div class="modal">
+            <h3 id="category-modal-title">カテゴリの追加</h3>
+            <form id="category-form">
+                <input type="hidden" id="category-id">
+                <div class="form-group">
+                    <label>種類</label>
+                    <select id="category-type" required class="modern-input">
+                        <option value="収入">収入</option>
+                        <option value="支出">支出</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>カテゴリ名</label>
+                    <input type="text" id="category-name" required class="modern-input">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn outline" onclick="closeModal('category-modal')">キャンセル</button>
+                    <button type="submit" class="btn primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
